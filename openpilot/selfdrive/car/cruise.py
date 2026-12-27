@@ -24,7 +24,29 @@ CRUISE_NEAREST_FUNC = {
 CRUISE_INTERVAL_SIGN = {
   ButtonType.accelCruise: +1,
   ButtonType.decelCruise: -1,
+  ButtonType.resumeCruise: +1,
 }
+
+
+def has_vw_stalk(CP) -> bool:
+  """Whether the cruise stalk steps the set speed as stock VW ACC does in a metric car.
+
+  Up and down go to the next multiple of 10 km/h. Resume adds 1 km/h while engaged, and engages
+  as the set button does when there is no set speed. With imperial units the steps are 5 mph and
+  1 mph, not checked against a car.
+  """
+  return CP.brand == "volkswagen"
+
+
+def is_resume_blocked(CP, CS) -> bool:
+  """Whether a button press or release has to be refused because there is no set speed.
+
+  Resume on a VW stalk is never refused: without a set speed it engages as the set button does.
+  """
+  if CP.pcmCruise or CS.vCruise <= V_CRUISE_MAX:
+    return False
+  resume_buttons = (ButtonType.accelCruise,) if has_vw_stalk(CP) else (ButtonType.accelCruise, ButtonType.resumeCruise)
+  return any(b.type in resume_buttons for b in CS.buttonEvents)
 
 
 class VCruiseHelper:
@@ -33,7 +55,10 @@ class VCruiseHelper:
     self.v_cruise_kph = V_CRUISE_UNSET
     self.v_cruise_cluster_kph = V_CRUISE_UNSET
     self.v_cruise_kph_last = 0
+    self.vw_stalk = has_vw_stalk(CP)
     self.button_timers = {ButtonType.decelCruise: 0, ButtonType.accelCruise: 0}
+    if self.vw_stalk:
+      self.button_timers[ButtonType.resumeCruise] = 0
     self.button_change_states = {btn: {"standstill": False, "enabled": False} for btn in self.button_timers}
 
   @property
@@ -61,6 +86,11 @@ class VCruiseHelper:
     else:
       self.v_cruise_kph = V_CRUISE_UNSET
       self.v_cruise_cluster_kph = V_CRUISE_UNSET
+      # a release that comes while cruise is unavailable is not tracked, so forget the held buttons
+      for button, timer in self.button_timers.items():
+        if timer:
+          self.button_timers[button] = 0
+          self.button_change_states[button]["enabled"] = False
 
   def _update_v_cruise_non_pcm(self, CS, enabled, is_metric):
     # handle button presses. TODO: this should be in state_control, but a decelCruise press
@@ -98,14 +128,19 @@ class VCruiseHelper:
     if not self.button_change_states[button_type]["enabled"]:
       return
 
-    v_cruise_delta = v_cruise_delta * (5 if long_press else 1)
-    if long_press and self.v_cruise_kph % v_cruise_delta != 0:  # partial interval
+    if self.vw_stalk:
+      coarse_step = button_type != ButtonType.resumeCruise
+      v_cruise_delta = v_cruise_delta * ((10 if is_metric else 5) if coarse_step else 1)
+    else:
+      coarse_step = long_press
+      v_cruise_delta = v_cruise_delta * (5 if long_press else 1)
+    if coarse_step and self.v_cruise_kph % v_cruise_delta != 0:  # partial interval
       self.v_cruise_kph = CRUISE_NEAREST_FUNC[button_type](self.v_cruise_kph / v_cruise_delta) * v_cruise_delta
     else:
       self.v_cruise_kph += v_cruise_delta * CRUISE_INTERVAL_SIGN[button_type]
 
     # If set is pressed while overriding, clip cruise speed to minimum of vEgo
-    if CS.gasPressed and button_type in (ButtonType.decelCruise, ButtonType.setCruise):
+    if CS.gasPressed and button_type in (ButtonType.decelCruise, ButtonType.setCruise) and not self.vw_stalk:
       self.v_cruise_kph = max(self.v_cruise_kph, CS.vEgo * CV.MS_TO_KPH)
 
     self.v_cruise_kph = np.clip(round(self.v_cruise_kph, 1), V_CRUISE_MIN, V_CRUISE_MAX)
