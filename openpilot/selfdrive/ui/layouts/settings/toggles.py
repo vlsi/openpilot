@@ -4,6 +4,7 @@ from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.lib.multilang import tr, tr_noop
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_MAX, clip_follow_gap
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.initial_cruise_speed import InitialCruiseSpeedControl
 
@@ -17,9 +18,12 @@ DESCRIPTIONS = {
   ),
   "DisengageOnAccelerator": tr_noop("When enabled, pressing the accelerator pedal will disengage openpilot."),
   "LongitudinalPersonality": tr_noop(
-    "Standard is recommended. Aggressive follows closer, with firmer gas and braking. " +
-    "Relaxed follows at the same distance as Standard, with gentler acceleration. " +
-    "On supported cars, you can cycle through these personalities with your steering wheel distance button."
+    "Standard is recommended. Aggressive accelerates faster and brakes more firmly behind a lead car. " +
+    "Relaxed accelerates more gently. The following distance is a separate setting."
+  ),
+  "FollowGap": tr_noop(
+    "Distance to the car ahead: 1 is the closest, 5 is the farthest. " +
+    "On supported cars, you can also change it with the distance switch on the cruise control stalk or steering wheel."
   ),
   "IsLdwEnabled": tr_noop(
     "Receive alerts to steer back into the lane when your vehicle drifts over a detected lane line " +
@@ -93,6 +97,17 @@ class TogglesLayout(Widget):
       icon="speed_limit.png"
     )
 
+    self._follow_gap = clip_follow_gap(self._params.get("FollowGap", return_default=True))
+    self._follow_gap_setting = multiple_button_item(
+      lambda: tr("Following Distance"),
+      lambda: tr(DESCRIPTIONS["FollowGap"]),
+      buttons=[str(gap) for gap in range(1, FOLLOW_GAP_MAX + 1)],
+      button_width=145,
+      callback=self._set_follow_gap,
+      selected_index=self._follow_gap - 1,
+      icon="speed_limit.png"
+    )
+
     self._toggles: dict[str, ListItem] = {}
     self._initial_cruise_speed = ListItem(
       title=lambda: tr("Initial Max Speed"),
@@ -130,9 +145,10 @@ class TogglesLayout(Widget):
 
       self._toggles[param] = toggle
 
-      # insert longitudinal personality after NDOG toggle
+      # insert longitudinal settings after NDOG toggle
       if param == "DisengageOnAccelerator":
         self._toggles["LongitudinalPersonality"] = self._long_personality_setting
+        self._toggles["FollowGap"] = self._follow_gap_setting
         self._toggles["InitialCruiseSpeedKph"] = self._initial_cruise_speed
 
     self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
@@ -146,6 +162,11 @@ class TogglesLayout(Widget):
         self._long_personality_setting.action_item.set_selected_button(personality)
       ui_state.personality = personality
 
+      follow_gap = clip_follow_gap(ui_state.sm["selfdriveState"].followGap)
+      if follow_gap != self._follow_gap and ui_state.started:
+        self._follow_gap_setting.action_item.set_selected_button(follow_gap - 1)
+      self._follow_gap = follow_gap
+
   def show_event(self):
     super().show_event()
     self._scroller.show_event()
@@ -154,9 +175,12 @@ class TogglesLayout(Widget):
   def _update_toggles(self):
     ui_state.update_params()
     self._initial_cruise_speed.action_item.refresh()
+    self._follow_gap = clip_follow_gap(self._params.get("FollowGap", return_default=True))
+    self._follow_gap_setting.action_item.set_selected_button(self._follow_gap - 1)
 
     if ui_state.CP is not None:
       self._long_personality_setting.action_item.set_enabled(ui_state.has_longitudinal_control)
+      self._follow_gap_setting.action_item.set_enabled(ui_state.has_longitudinal_control)
 
     # TODO: make a param control list item so we don't need to manage internal state as much here
     # refresh toggles from params to mirror external changes
@@ -181,3 +205,6 @@ class TogglesLayout(Widget):
 
   def _set_longitudinal_personality(self, button_index: int):
     self._params.put("LongitudinalPersonality", button_index, block=True)
+
+  def _set_follow_gap(self, button_index: int):
+    self._params.put("FollowGap", button_index + 1, block=True)

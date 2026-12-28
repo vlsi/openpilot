@@ -2,6 +2,7 @@ from openpilot.common.test import OpenpilotTestCase
 from openpilot.common.parameterized import parameterized
 
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import STOP_DISTANCE
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_DEFAULT
 from openpilot.selfdrive.selfdrived.selfdrived import LONGITUDINAL_PERSONALITY_MAP
 from openpilot.selfdrive.test.longitudinal_maneuvers.maneuver import Maneuver
 
@@ -269,8 +270,9 @@ class TestLongitudinalControl(OpenpilotTestCase):
     valid, _ = maneuver.evaluate()
     assert valid
 
-  @parameterized.expand([m for p in LONGITUDINAL_PERSONALITY_MAP for m in create_adv_maneuvers({"personality": p})],
-                        ids=lambda m: f"{m.title}_personality_{LONGITUDINAL_PERSONALITY_MAP[m.personality]}")
+  @parameterized.expand([m for p in LONGITUDINAL_PERSONALITY_MAP for gap in (1, FOLLOW_GAP_DEFAULT)
+                         for m in create_adv_maneuvers({"personality": p, "follow_gap": gap})],
+                        ids=lambda m: f"{m.title}_personality_{LONGITUDINAL_PERSONALITY_MAP[m.personality]}_follow_gap_{m.follow_gap[0]}")
   def test_adv_maneuver(self, maneuver):
     valid, _ = maneuver.evaluate()
     assert valid

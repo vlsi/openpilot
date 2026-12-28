@@ -6,6 +6,7 @@ from opendbc.car.structs import car
 from openpilot.cereal import log
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_DEFAULT
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
 from openpilot.selfdrive.controls.radard import KalmanParams, RADAR_TO_CAMERA, Track
@@ -43,6 +44,7 @@ class Maneuver:
     # ego state, to be simulated
     n_steps = round(duration / DT_MDL)
     self.t = np.arange(n_steps + 1) * DT_MDL
+    self.follow_gap = np.broadcast_to(kwargs.get("follow_gap", FOLLOW_GAP_DEFAULT), self.t.shape)
     self.x_ego = np.zeros_like(self.t)
     self.v_ego = np.zeros_like(self.t)
     self.a_ego = np.zeros_like(self.t)
@@ -99,7 +101,7 @@ class Maneuver:
       'modelV2': model,
       'carState': car.CarState(vEgo=v_ego, standstill=v_ego < 0.01, vCruise=float(self.v_cruise[i] * CV.MS_TO_KPH)),
       'controlsState': log.ControlsState(longControlState=LongCtrlState.pid if self.enabled else LongCtrlState.off, forceDecel=self.force_decel),
-      'selfdriveState': log.SelfdriveState(personality=self.personality),
+      'selfdriveState': log.SelfdriveState(personality=self.personality, followGap=int(self.follow_gap[i])),
       'vehicleParameters': log.VehicleParameters(),
     }
 

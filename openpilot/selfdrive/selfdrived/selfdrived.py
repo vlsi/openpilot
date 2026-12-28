@@ -18,6 +18,7 @@ from openpilot.common.gps import get_gps_location_service
 
 from openpilot.selfdrive.car.car_events import CarEvents
 from openpilot.selfdrive.car.cruise import is_resume_blocked
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_MAX, clip_follow_gap
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
@@ -45,6 +46,18 @@ AlertLevel = log.DriverMonitoringState.AlertLevel
 MonitoringPolicy = log.DriverMonitoringState.MonitoringPolicy
 
 IGNORED_SAFETY_MODES = (SafetyModel.silent, SafetyModel.noOutput)
+
+
+def get_pressed_follow_gap(gap, button_events):
+  """Return the following distance selected by releasing a distance button, or None without such a release."""
+  released = [be.type for be in button_events if not be.pressed]
+  if ButtonType.gapDecreaseCruise in released:
+    return max(gap - 1, 1)
+  if ButtonType.gapIncreaseCruise in released:
+    return min(gap + 1, FOLLOW_GAP_MAX)
+  if ButtonType.gapAdjustCruise in released:
+    return gap - 1 or FOLLOW_GAP_MAX
+  return None
 
 
 class SelfdriveD:
@@ -127,7 +140,8 @@ class SelfdriveD:
     self.events_prev = []
     self.logged_comm_issue = None
     self.not_running_prev = None
-    self.personality = self._personality_param = self.params.get("LongitudinalPersonality", return_default=True)
+    self.personality = self.params.get("LongitudinalPersonality", return_default=True)
+    self.follow_gap = self._follow_gap_param = clip_follow_gap(self.params.get("FollowGap", return_default=True))
     self.recalibrating_seen = False
     self.startup_cruise_checked = False
     self.dm_lockout_set = False
@@ -467,11 +481,11 @@ class SelfdriveD:
       if self.sm['modelV2'].frameDropPerc > 1 and not big_model_settling:
         self.events.add(EventName.modeldLagging)
 
-    # Decrement personality on distance button press
-    if self.CP.openpilotLongitudinalControl:
-      if any(not be.pressed and be.type == ButtonType.gapAdjustCruise for be in CS.buttonEvents):
-        self.personality = (self.personality - 1) % 3
-        self.params.put('LongitudinalPersonality', self.personality)
+    # data_sample returns CS_prev again when no new carState arrived
+    if self.CP.openpilotLongitudinalControl and CS is not self.CS_prev:
+      follow_gap = get_pressed_follow_gap(self.follow_gap, CS.buttonEvents)
+      if follow_gap is not None:
+        self.follow_gap = follow_gap
         self.events.add(EventName.personalityChanged)
 
   def data_sample(self):
@@ -528,9 +542,8 @@ class SelfdriveD:
     if self.enabled:
       clear_event_types.add(ET.NO_ENTRY)
 
-    pers = LONGITUDINAL_PERSONALITY_MAP[self.personality]
     alerts = self.events.create_alerts(self.state_machine.current_alert_types, [self.CP, CS, self.sm, self.is_metric,
-                                                                                self.state_machine.soft_disable_timer, pers])
+                                                                                self.state_machine.soft_disable_timer, self.follow_gap])
     self.AM.add_many(self.sm.frame, alerts)
     self.AM.process_alerts(self.sm.frame, clear_event_types)
 
@@ -544,6 +557,7 @@ class SelfdriveD:
     ss.state = self.state_machine.state
     ss.engageable = not self.events.contains(ET.NO_ENTRY)
     ss.personality = self.personality
+    ss.followGap = self.follow_gap
 
     ss.alertText1 = self.AM.current_alert.alert_text_1
     ss.alertText2 = self.AM.current_alert.alert_text_2
@@ -574,6 +588,18 @@ class SelfdriveD:
 
     self.CS_prev = CS
 
+  def sync_follow_gap(self):
+    """Take over a distance changed in the settings, or else store one selected with the buttons."""
+    stored = clip_follow_gap(self.params.get("FollowGap", return_default=True))
+    if stored != self._follow_gap_param:
+      self.follow_gap = self._follow_gap_param = stored
+    elif self.follow_gap != stored:
+      selected = self.follow_gap
+      self.params.put("FollowGap", selected, block=True)
+      # otherwise the write failed or the settings changed the value, and the next call handles it
+      if self.params.get("FollowGap") == selected:
+        self._follow_gap_param = selected
+
   # file reads can block for 100+ ms when the disk is busy, so keep them off the 100 Hz loop
   def params_thread(self, evt):
     while not evt.is_set():
@@ -582,9 +608,8 @@ class SelfdriveD:
       self.is_metric = self.params.get_bool("IsMetric")
       self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
-      personality = self.params.get("LongitudinalPersonality", return_default=True)
-      if personality != self._personality_param:
-        self.personality = self._personality_param = personality
+      self.personality = self.params.get("LongitudinalPersonality", return_default=True)
+      self.sync_follow_gap()
       time.sleep(0.1)
 
   def run(self):

@@ -829,6 +829,7 @@ struct SelfdriveState {
 
   # configurable driving settings
   personality @11 :LongitudinalPersonality;
+  followGap @14 :UInt8;  # 1 is closest, 5 is farthest, 0 is unset
 
   enum AudibleAlert {
     none @0;

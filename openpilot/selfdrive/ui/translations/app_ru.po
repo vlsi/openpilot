@@ -258,6 +258,10 @@ msgstr "Отключите openpilot, чтобы сбросить калибро
 msgid "Display speed in km/h instead of mph."
 msgstr "Показывать скорость в км/ч, а не в милях в час."
 
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Distance to the car ahead: 1 is the closest, 5 is the farthest. On supported cars, you can also change it with the distance switch on the cruise control stalk or steering wheel."
+msgstr "Дистанция до автомобиля впереди, от 1 (самая маленькая) до 5 (самая большая). На поддерживаемых автомобилях её можно менять и переключателем дистанции на рычаге круиз-контроля или на руле."
+
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Distracted Driving"
 msgstr "Отвлечение от дороги"
@@ -406,6 +410,10 @@ msgstr ""
 "Какой адаптер USB-C подойдёт? Любая быстрая зарядка для телефона или ноутбука.\n"
 "\n"
 "Важно ли, какая версия ПО установлена? Да, для обучения подходят данные только официального openpilot и некоторых форков."
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Following Distance"
+msgstr "Дистанция"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Forget"
@@ -811,8 +819,8 @@ msgid "Standard"
 msgstr "Обычный"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Standard is recommended. Aggressive follows closer, with firmer gas and braking. Relaxed follows at the same distance as Standard, with gentler acceleration. On supported cars, you can cycle through these personalities with your steering wheel distance button."
-msgstr "Рекомендуется обычный стиль. В активном дистанция меньше, а разгон и торможение резче. В спокойном дистанция такая же, как в обычном, а разгон плавнее. На поддерживаемых автомобилях стиль можно переключать кнопкой дистанции на руле."
+msgid "Standard is recommended. Aggressive accelerates faster and brakes more firmly behind a lead car. Relaxed accelerates more gently. The following distance is a separate setting."
+msgstr "Рекомендуется обычный стиль. В активном разгон быстрее, а торможение за автомобилем впереди резче. В спокойном разгон плавнее. Дистанция настраивается отдельно."
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Stay engaged while the driver is distracted."

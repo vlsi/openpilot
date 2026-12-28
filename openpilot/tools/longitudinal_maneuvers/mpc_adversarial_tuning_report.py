@@ -4,6 +4,7 @@ import sys
 import numpy as np
 
 from openpilot.cereal import log
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_DEFAULT, get_T_FOLLOW
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib import long_mpc
 from openpilot.selfdrive.selfdrived.selfdrived import LONGITUDINAL_PERSONALITY_MAP
 from openpilot.selfdrive.test.longitudinal_maneuvers.test_longitudinal import (
@@ -71,15 +72,16 @@ def render_section(heading, evaluated):
   return htmls
 
 
-def generate_adversarial_tuning_report(personality=log.LongitudinalPersonality.relaxed):
-  kwargs = {'personality': personality}
+def generate_adversarial_tuning_report(personality=log.LongitudinalPersonality.relaxed, follow_gap=FOLLOW_GAP_DEFAULT):
+  kwargs = {'personality': personality, 'follow_gap': follow_gap}
   params_table = render_table(
     ['Parameter', 'Value'],
     [
       ['CLIP_MODEL_LEAD_ACCEL', f'{long_mpc.CLIP_MODEL_LEAD_ACCEL:g} m/s^2'],
       ['LEAD_FALLBACK_RANGE', f'{long_mpc.LEAD_FALLBACK_RANGE} m/s^2'],
       ['RADAR_RESIDUAL_DECAY_T', f'{long_mpc.RADAR_RESIDUAL_DECAY_T:g} s'],
-      ['Personality', f'{LONGITUDINAL_PERSONALITY_MAP[personality]} (T_FOLLOW={long_mpc.get_T_FOLLOW(personality):g} s)'],
+      ['Personality', LONGITUDINAL_PERSONALITY_MAP[personality]],
+      ['Following distance', f'{follow_gap} (T_FOLLOW={get_T_FOLLOW(follow_gap):g} s)'],
     ],
   )
   sections = [
