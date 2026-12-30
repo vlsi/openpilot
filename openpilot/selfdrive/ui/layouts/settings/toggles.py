@@ -1,10 +1,11 @@
 from openpilot.cereal import log
+from openpilot.common.constants import CV
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.lib.multilang import tr, tr_noop
-from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_MAX, clip_follow_gap
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_MAX, clip_follow_gap, get_example_speed, get_follow_distance
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.initial_cruise_speed import InitialCruiseSpeedControl
 
@@ -22,7 +23,7 @@ DESCRIPTIONS = {
     "Relaxed accelerates more gently. The following distance is a separate setting."
   ),
   "FollowGap": tr_noop(
-    "Distance to the car ahead: 1 is the closest, 5 is the farthest. " +
+    "Approximate distance to the car ahead at this speed. The faster you drive, the longer it is. " +
     "On supported cars, you can also change it with the distance switch on the cruise control stalk or steering wheel."
   ),
   "IsLdwEnabled": tr_noop(
@@ -34,6 +35,20 @@ DESCRIPTIONS = {
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
   "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
 }
+
+
+def follow_gap_title() -> str:
+  speed = get_example_speed(ui_state.is_metric)
+  if ui_state.is_metric:
+    return tr("Distance at {}").format(f"{speed * CV.MS_TO_KPH:.0f} " + tr("km/h"))
+  return tr("Distance at {}").format(f"{speed * CV.MS_TO_MPH:.0f} " + tr("mph"))
+
+
+def follow_gap_label(gap: int) -> str:
+  distance = get_follow_distance(gap, get_example_speed(ui_state.is_metric))
+  if ui_state.is_metric:
+    return f"{distance:.0f} " + tr("m")
+  return f"{distance * CV.METER_TO_FOOT:.0f} " + tr("ft")
 
 
 class TogglesLayout(Widget):
@@ -99,10 +114,10 @@ class TogglesLayout(Widget):
 
     self._follow_gap = clip_follow_gap(self._params.get("FollowGap", return_default=True))
     self._follow_gap_setting = multiple_button_item(
-      lambda: tr("Following Distance"),
+      follow_gap_title,
       lambda: tr(DESCRIPTIONS["FollowGap"]),
-      buttons=[str(gap) for gap in range(1, FOLLOW_GAP_MAX + 1)],
-      button_width=145,
+      buttons=[lambda gap=gap: follow_gap_label(gap) for gap in range(1, FOLLOW_GAP_MAX + 1)],
+      button_width=140,
       callback=self._set_follow_gap,
       selected_index=self._follow_gap - 1,
       icon="speed_limit.png"

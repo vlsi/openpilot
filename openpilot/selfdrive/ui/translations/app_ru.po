@@ -259,8 +259,8 @@ msgid "Display speed in km/h instead of mph."
 msgstr "Показывать скорость в км/ч, а не в милях в час."
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Distance to the car ahead: 1 is the closest, 5 is the farthest. On supported cars, you can also change it with the distance switch on the cruise control stalk or steering wheel."
-msgstr "Дистанция до автомобиля впереди, от 1 (самая маленькая) до 5 (самая большая). На поддерживаемых автомобилях её можно менять и переключателем дистанции на рычаге круиз-контроля или на руле."
+msgid "Approximate distance to the car ahead at this speed. The faster you drive, the longer it is. On supported cars, you can also change it with the distance switch on the cruise control stalk or steering wheel."
+msgstr "Примерная дистанция до автомобиля впереди на этой скорости. Чем быстрее вы едете, тем больше дистанция. На поддерживаемых автомобилях её можно менять и переключателем дистанции на рычаге круиз-контроля или на руле."
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Distracted Driving"
@@ -412,8 +412,8 @@ msgstr ""
 "Важно ли, какая версия ПО установлена? Да, для обучения подходят данные только официального openpilot и некоторых форков."
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
-msgid "Following Distance"
-msgstr "Дистанция"
+msgid "Distance at {}"
+msgstr "Дистанция при {}"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Forget"
@@ -1091,7 +1091,12 @@ msgstr "завершение обновления..."
 msgid "for \"{}\""
 msgstr "для сети «{}»"
 
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "ft"
+msgstr "фт"
+
 #: openpilot/selfdrive/ui/layouts/settings/initial_cruise_speed.py
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "km/h"
 msgstr "км/ч"
@@ -1104,11 +1109,16 @@ msgstr "оставьте пустым для автоматической нас
 msgid "left"
 msgstr "влево"
 
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "m"
+msgstr "м"
+
 #: openpilot/system/ui/widgets/network.py
 msgid "metered"
 msgstr "есть"
 
 #: openpilot/selfdrive/ui/layouts/settings/initial_cruise_speed.py
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 msgid "mph"

@@ -5,7 +5,7 @@ from openpilot.common.parameterized import parameterized_class
 from openpilot.cereal import log
 from opendbc.car.structs import car
 
-from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_MAX, get_lead_distance_bars, get_T_FOLLOW
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_MAX, get_follow_distance, get_lead_distance_bars, get_T_FOLLOW
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import get_safe_obstacle_distance, get_stopped_equivalence_factor
 from openpilot.selfdrive.test.longitudinal_maneuvers.maneuver import Maneuver
 
@@ -63,6 +63,11 @@ class TestFollowGap(OpenpilotTestCase):
         distances = [run_following_distance_simulation(v_lead, follow_gap=gap) for gap in range(1, FOLLOW_GAP_MAX + 1)]
         steps = [round(float(far - near), 1) for near, far in itertools.pairwise(distances)]
         self.assertGreater(min(steps), min_step, f"distance added by each step in m: {steps}")
+
+  def test_shown_distance_is_the_one_kept(self):
+    for gap, v_lead in ((1, 10.), (2, 60 / 3.6), (5, 35.)):
+      with self.subTest(gap=gap, v_lead=v_lead):
+        self.assertAlmostEqual(get_follow_distance(gap, v_lead), run_following_distance_simulation(v_lead, follow_gap=gap), delta=1.)
 
   def test_personality_does_not_change_distance(self):
     distances = [run_following_distance_simulation(20., personality=p) for p in log.LongitudinalPersonality.schema.enumerants.values()]

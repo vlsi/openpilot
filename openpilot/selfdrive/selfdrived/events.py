@@ -11,7 +11,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.constants import CV
 from openpilot.common.git import get_short_branch
 from openpilot.common.realtime import DT_CTRL
-from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_DEFAULT, FOLLOW_GAP_MAX
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_DEFAULT, FOLLOW_GAP_MAX, get_example_speed, get_follow_distance
 from openpilot.selfdrive.locationd.calibrationd import MIN_SPEED_FILTER
 from openpilot.common.hardware import HARDWARE
 
@@ -225,6 +225,10 @@ def get_display_speed(speed_ms: float, metric: bool) -> str:
   return f"{speed} {unit}"
 
 
+def get_display_distance(distance_m: float, metric: bool) -> str:
+  return f"{round(distance_m)} m" if metric else f"{round(distance_m * CV.METER_TO_FOOT)} ft"
+
+
 # ********** alert callback functions **********
 
 AlertCallbackType = Callable[[car.CarParams, car.CarState, messaging.SubMaster, bool, int, log.ControlsState], Alert]
@@ -379,7 +383,15 @@ def longitudinal_maneuver_alert(CP: car.CarParams, CS: car.CarState, sm: messagi
 
 
 def follow_gap_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, follow_gap: int) -> Alert:
-  return NormalPermanentAlert(f"Following Distance: {follow_gap} of {FOLLOW_GAP_MAX}", duration=1.5)
+  # The steps are only a few meters apart at low speed
+  if CS.vEgo > 30 * CV.KPH_TO_MS:
+    # The controller uses vEgo, but the driver sees the dashboard speed, which reads higher on some cars
+    speed, shown_speed = CS.vEgo, CS.vEgoCluster or CS.vEgo
+  else:
+    speed = shown_speed = get_example_speed(metric)
+  distance = get_display_distance(get_follow_distance(follow_gap, speed), metric)
+  return NormalPermanentAlert(f"Following Distance: {distance}",
+                              f"At {get_display_speed(shown_speed, metric)}, step {follow_gap} of {FOLLOW_GAP_MAX}", duration=2.5)
 
 
 def invalid_lkas_setting_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, follow_gap: int) -> Alert:

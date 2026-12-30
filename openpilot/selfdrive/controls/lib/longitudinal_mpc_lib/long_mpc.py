@@ -6,9 +6,9 @@ from openpilot.cereal import log
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.swaglog import cloudlog
-# WARNING: imports outside of constants will not trigger a rebuild
+# WARNING: imports outside of constants and follow_gap will not trigger a rebuild
 from openpilot.selfdrive.modeld.constants import index_function, ModelConstants
-from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_DEFAULT, get_T_FOLLOW
+from openpilot.selfdrive.controls.lib.follow_gap import FOLLOW_GAP_DEFAULT, STOP_DISTANCE, get_T_FOLLOW
 from openpilot.selfdrive.controls.radard import _LEAD_ACCEL_TAU
 
 if __name__ == '__main__':  # generating code
@@ -54,7 +54,6 @@ T_IDXS = np.array(T_IDXS_LST)
 FCW_IDXS = T_IDXS < 5.0
 T_DIFFS = np.diff(T_IDXS, prepend=[0.])
 COMFORT_BRAKE = 2.5
-STOP_DISTANCE = 6.0
 MIN_X_LEAD_FACTOR = 0.5
 
 # model/radar fusion
