@@ -26,6 +26,9 @@ CRUISE_INTERVAL_SIGN = {
   ButtonType.decelCruise: -1,
   ButtonType.resumeCruise: +1,
 }
+CLUSTER_SPEED_RATIO = {
+  "SKODA_SUPERB_MK3": 1.05,  # 1.04 to 1.06 at 55 to 130 km/h
+}
 
 
 def has_vw_stalk(CP) -> bool:
@@ -36,6 +39,14 @@ def has_vw_stalk(CP) -> bool:
   1 mph, not checked against a car.
   """
   return CP.brand == "volkswagen"
+
+
+def get_cluster_speed_ratio(CP) -> float:
+  """Speed shown on the instrument cluster divided by the wheel speed.
+
+  The set speed refers to the cluster speed. The ratio is 1.0 for a car whose cluster was not measured.
+  """
+  return CLUSTER_SPEED_RATIO.get(CP.carFingerprint, 1.0)
 
 
 def is_resume_blocked(CP, CS) -> bool:
@@ -165,6 +176,7 @@ class VCruiseHelper:
     if any(b.type in (ButtonType.accelCruise, ButtonType.resumeCruise) for b in CS.buttonEvents) and self.v_cruise_initialized:
       self.v_cruise_kph = self.v_cruise_kph_last
     else:
-      self.v_cruise_kph = int(round(np.clip(max(CS.vEgo * CV.MS_TO_KPH, initial_speed), V_CRUISE_INITIAL, V_CRUISE_MAX)))
+      v_ego_kph = CS.vEgo * get_cluster_speed_ratio(self.CP) * CV.MS_TO_KPH
+      self.v_cruise_kph = int(round(np.clip(max(v_ego_kph, initial_speed), V_CRUISE_INITIAL, V_CRUISE_MAX)))
 
     self.v_cruise_cluster_kph = self.v_cruise_kph

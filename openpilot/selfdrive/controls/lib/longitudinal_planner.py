@@ -12,8 +12,9 @@ from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
+from openpilot.selfdrive.controls.lib.stock_acc_brake import StockAccBrake
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
-from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
+from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET, get_cluster_speed_ratio
 from openpilot.common.swaglog import cloudlog
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
@@ -42,6 +43,7 @@ class LongitudinalPlanner:
     self.fcw = False
     self.dt = dt
     self.accel_boost = AccelBoost()
+    self.stock_acc_brake = StockAccBrake(dt)
     self.curve_speed = CurveSpeed(dt)
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
@@ -58,7 +60,7 @@ class LongitudinalPlanner:
     personality = sm['selfdriveState'].personality
     follow_gap = sm['selfdriveState'].followGap
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
-    v_cruise = v_cruise_kph * CV.KPH_TO_MS
+    v_cruise = v_cruise_kph * CV.KPH_TO_MS / get_cluster_speed_ratio(self.CP)
     a_cruise_min = A_CRUISE_MIN
     if sm['controlsState'].forceDecel:
       v_cruise = 0.0
@@ -77,6 +79,7 @@ class LongitudinalPlanner:
       self.output_a_target = np.clip(sm['carState'].aEgo, ACCEL_MIN, ACCEL_MAX)
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
+      self.stock_acc_brake.reset()
       self.curve_speed.reset()
 
     # Prevent divergence, smooth in current v_ego
@@ -117,10 +120,12 @@ class LongitudinalPlanner:
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
+    stock_acc_limit = self.stock_acc_brake.update(sm['carState'].stockAccBrakeRequest, self.output_a_target)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
-                  (output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e)]
+                  (output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e),
+                  (stock_acc_limit, LongitudinalPlanSource.stockAcc, should_stop(v_ego, stock_acc_limit))]
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)

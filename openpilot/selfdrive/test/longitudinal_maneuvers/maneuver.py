@@ -26,9 +26,9 @@ class Maneuver:
     v_lead_values = kwargs.get("speed_lead_values", [0.0] * len(breakpoints))
     v_cruise_values = kwargs.get("cruise_values", [50.0] * len(breakpoints))
 
-    self.enabled = kwargs.get("enabled", True)
     self.personality = kwargs.get("personality", 0)
     self.force_decel = kwargs.get("force_decel", False)
+    self.car_fingerprint = kwargs.get("car_fingerprint", CAR.HONDA_CIVIC)
 
     # eval
     self.ensure_start = kwargs.get("ensure_start", False)
@@ -45,6 +45,8 @@ class Maneuver:
     n_steps = round(duration / DT_MDL)
     self.t = np.arange(n_steps + 1) * DT_MDL
     self.follow_gap = np.broadcast_to(kwargs.get("follow_gap", FOLLOW_GAP_DEFAULT), self.t.shape)
+    self.enabled = np.broadcast_to(kwargs.get("enabled", True), self.t.shape)
+    self.stock_acc_brake_request = np.broadcast_to(kwargs.get("stock_acc_brake_request", 0.0), self.t.shape)
     self.x_ego = np.zeros_like(self.t)
     self.v_ego = np.zeros_like(self.t)
     self.a_ego = np.zeros_like(self.t)
@@ -99,8 +101,9 @@ class Maneuver:
     return {
       'radarState': radar,
       'modelV2': model,
-      'carState': car.CarState(vEgo=v_ego, standstill=v_ego < 0.01, vCruise=float(self.v_cruise[i] * CV.MS_TO_KPH)),
-      'controlsState': log.ControlsState(longControlState=LongCtrlState.pid if self.enabled else LongCtrlState.off, forceDecel=self.force_decel),
+      'carState': car.CarState(vEgo=v_ego, standstill=v_ego < 0.01, vCruise=float(self.v_cruise[i] * CV.MS_TO_KPH),
+                               stockAccBrakeRequest=float(self.stock_acc_brake_request[i])),
+      'controlsState': log.ControlsState(longControlState=LongCtrlState.pid if self.enabled[i] else LongCtrlState.off, forceDecel=self.force_decel),
       'selfdriveState': log.SelfdriveState(personality=self.personality, followGap=int(self.follow_gap[i])),
       'vehicleParameters': log.VehicleParameters(),
     }
@@ -119,6 +122,7 @@ class Maneuver:
 
   def evaluate(self):
     CP = CarInterface.get_non_essential_params(CAR.HONDA_CIVIC)
+    CP.carFingerprint = self.car_fingerprint
     self.planner = LongitudinalPlanner(CP, init_v=self.v_ego[0])
     self.track = Track(0, float(self.v_lead[0]), KalmanParams(DT_MDL))
     for i in range(len(self.t) - 1):

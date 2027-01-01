@@ -154,6 +154,22 @@ class TestVCruiseHelper(OpenpilotTestCase):
       assert self.v_cruise_helper.v_cruise_initialized
 
 
+class TestClusterSpeed(OpenpilotTestCase):
+  def test_wheel_speed_held_at_a_set_speed_of_105_kph(self):
+    for fingerprint, expected_kph in (("SKODA_SUPERB_MK3", 100.), ("HONDA_CIVIC", 105.)):
+      with self.subTest(fingerprint=fingerprint):
+        man = Maneuver('', duration=30., initial_speed=27., cruise_values=[105 * CV.KPH_TO_MS] * 2, car_fingerprint=fingerprint)
+        _, output = man.evaluate()
+        self.assertAlmostEqual(float(output[-1, 3]) * CV.MS_TO_KPH, expected_kph, delta=0.3)
+
+  def test_set_button_takes_the_speed_shown_on_the_cluster(self):
+    for fingerprint, expected_kph in (("SKODA_SUPERB_MK3", 105), ("HONDA_CIVIC", 100)):
+      with self.subTest(fingerprint=fingerprint):
+        helper = VCruiseHelper(car.CarParams(carFingerprint=fingerprint))
+        helper.initialize_v_cruise(car.CarState(vEgo=100 * CV.KPH_TO_MS), V_CRUISE_INITIAL)
+        self.assertEqual(helper.v_cruise_kph, expected_kph)
+
+
 class TestVWStalk(OpenpilotTestCase):
   def make_engaged_helper(self, v_cruise_kph, brand="volkswagen"):
     helper = VCruiseHelper(car.CarParams(brand=brand))
